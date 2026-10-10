@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="ResearchGenie - Automatic Academic Research Paper Generator with multi-disciplinary support and authentic Kannada script generation.">
+  <title>ResearchGenie | Automatic Research Paper Generator</title>
+  
+  <!-- Fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500&family=Noto+Sans+Kannada:wght@400;600;700&display=swap" rel="stylesheet">
+  
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  
+  <!-- CSS Stylesheet -->
+  <link rel="stylesheet" href="/static/css/style.css?v=2.0">
+</head>
+<body>
+  <!-- Ambient background lighting effects -->
+  <div class="ambient-glow glow-1"></div>
+  <div class="ambient-glow glow-2"></div>
+  <div class="ambient-glow glow-3"></div>
+
+  <!-- Navigation Bar -->
+  <nav class="navbar">
+    <div class="nav-container">
+      <div class="brand">
+        <div class="brand-icon">
+          <i class="fa-solid fa-graduation-cap"></i>
+        </div>
+        <div class="brand-text">
+          <span class="brand-title">ResearchGenie</span>
+          <span class="brand-tag">paper Generator</span>
+        </div>
+      </div>
+
+      <div class="nav-actions">
+        <div id="userGreetingBlock" class="user-greeting-block hidden">
+          <div class="user-avatar-chip">
+            <span class="avatar-letter" id="userAvatarLetter">U</span>
+            <span class="welcome-text">Welcome, <strong id="navUsername">User</strong></span>
+          </div>
+          <button id="logoutBtn" class="btn btn-outline-danger btn-sm" title="Log out">
+            <i class="fa-solid fa-right-from-bracket"></i> Logout
+          </button>
+        </div>
+
+        <div id="authNavBlock" class="auth-nav-block">
+          <button id="navOpenLoginBtn" class="btn btn-primary btn-sm">
+            <i class="fa-solid fa-user"></i> Sign In / Register
+          </button>
+        </div>
+      </div>
+    </div>
+  </nav>
+
+  <!-- Main Container -->
+  <main class="app-main">
+    
+    <!-- ================= AUTH VIEW ================= -->
+    <section id="authSection" class="auth-section">
+      <div class="auth-card glass-panel">
+        <div class="auth-card-header">
+          <div class="auth-brand-logo">
+            <i class="fa-solid fa-book-journal-whills"></i>
+          </div>
+          <h2>Access ResearchGenie</h2>
+          <p class="auth-subtitle">Create and generate publication-grade research papers in seconds</p>
+          
+          <div class="auth-tabs">
+            <button id="tabLogin" class="tab-btn active" data-tab="login">Sign In</button>
+            <button id="tabSignup" class="tab-btn" data-tab="signup">Create Account</button>
+          </div>
+        </div>
+
+        <div class="auth-card-body">
+          <!-- Alert feedback -->
+          <div id="authAlert" class="alert-box hidden" role="alert"></div>
+
+          <!-- SIGN IN FORM -->
+          <form id="loginForm" class="auth-form">
+            <div class="form-group">
+              <label for="loginIdentifier"><i class="fa-solid fa-user-tag"></i> Username or Email</label>
+              <div class="input-wrapper">
+                <input type="text" id="loginIdentifier" placeholder="Enter username or email" required autocomplete="username">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="loginPassword"><i class="fa-solid fa-key"></i> Password</label>
+              <div class="input-wrapper password-wrapper">
+                <input type="password" id="loginPassword" placeholder="Enter your password" required autocomplete="current-password">
+                <button type="button" class="toggle-pw-btn" data-target="loginPassword" aria-label="Toggle password visibility">
+                  <i class="fa-regular fa-eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <button type="submit" id="loginSubmitBtn" class="btn btn-primary btn-block">
+              <span>Sign In</span>
+              <i class="fa-solid fa-arrow-right"></i>
+            </button>
+          </form>
+
+          <!-- SIGN UP FORM -->
+          <form id="signupForm" class="auth-form hidden">
+            <div class="form-group">
+              <label for="signupUsername"><i class="fa-solid fa-user"></i> Username</label>
+              <div class="input-wrapper">
+                <input type="text" id="signupUsername" placeholder="Choose a username (min 3 chars)" required minlength="3" autocomplete="username">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="signupEmail"><i class="fa-solid fa-envelope"></i> Email Address</label>
+              <div class="input-wrapper">
+                <input type="email" id="signupEmail" placeholder="e.g., researcher@university.edu" required autocomplete="email">
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="signupPassword"><i class="fa-solid fa-lock"></i> Create Password</label>
+              <div class="input-wrapper password-wrapper">
+                <input type="password" id="signupPassword" placeholder="Min. 6 characters" required minlength="6" autocomplete="new-password">
+                <button type="button" class="toggle-pw-btn" data-target="signupPassword" aria-label="Toggle password visibility">
+                  <i class="fa-regular fa-eye"></i>
+                </button>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="signupConfirmPassword"><i class="fa-solid fa-shield-halved"></i> Confirm Password</label>
+              <div class="input-wrapper password-wrapper">
+                <input type="password" id="signupConfirmPassword" placeholder="Re-enter your password" required autocomplete="new-password">
+                <button type="button" class="toggle-pw-btn" data-target="signupConfirmPassword" aria-label="Toggle password visibility">
+                  <i class="fa-regular fa-eye"></i>
+                </button>
+              </div>
+              <small id="pwMatchHint" class="form-hint"></small>
+            </div>
+
+            <button type="submit" id="signupSubmitBtn" class="btn btn-success btn-block">
+              <span>Create Account</span>
+              <i class="fa-solid fa-check"></i>
+            </button>
+          </form>
+        </div>
+
+        <div class="auth-card-footer">
+          <p id="authSwitchPrompt">Don't have an account? <a href="#" id="authSwitchLink">Create one now</a></p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= DASHBOARD / MAIN GENERATOR VIEW ================= -->
+    <section id="dashboardSection" class="dashboard-section hidden">
+      
+      <!-- Welcome Header Banner -->
+      <div class="dashboard-header glass-panel">
+        <div class="header-welcome-info">
+          <div class="badge-pill"><i class="fa-solid fa-atom"></i> Stage 1 Generator</div>
+          <h1 class="welcome-heading">Welcome, <span id="dashUsername" class="highlight-text">Researcher</span></h1>
+          <p class="welcome-subtext">Configure your research parameters below to generate a standardized two-column paper draft.</p>
+        </div>
+        <div class="header-engine-tag" id="engineStatusTag">
+          <span class="pulse-indicator"></span>
+          <span id="engineName">generation Engine Active</span>
+        </div>
+      </div>
+
+      <!-- Generator Studio Workspace -->
+      <div class="studio-grid">
+        
+        <!-- Left: Paper Parameters Configuration Form -->
+        <div class="config-panel glass-panel">
+          <div class="panel-header">
+            <h3><i class="fa-solid fa-sliders"></i> Paper Parameters</h3>
+            <span class="panel-badge">paper Standards</span>
+          </div>
+
+          <form id="paperForm" class="generator-form">
+            <!-- Author 1 -->
+            <div class="form-group">
+              <label for="author1Input">
+                <span class="field-label"><i class="fa-solid fa-user-pen"></i> Author 1 (Primary)</span>
+                <span class="required-star">*</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="text" id="author1Input" placeholder="e.g., Dr. Rajesh Sharma" required>
+              </div>
+            </div>
+
+            <!-- Author 2 -->
+            <div class="form-group">
+              <label for="author2Input">
+                <span class="field-label"><i class="fa-solid fa-user-group"></i> Author 2 (Co-Author)</span>
+                <span class="optional-tag">Optional</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="text" id="author2Input" placeholder="e.g., Prof. Sarah Jenkins">
+              </div>
+            </div>
+
+            <!-- Subject -->
+            <div class="form-group">
+              <label for="subjectSelect">
+                <span class="field-label"><i class="fa-solid fa-shapes"></i> Subject / Discipline</span>
+                <span class="required-star">*</span>
+              </label>
+              <div class="select-wrapper">
+                <select id="subjectSelect" class="form-select" required>
+                  <!-- Populated dynamically via /api/subjects -->
+                  <option value="Computer Science">Computer Science</option>
+                  <option value="Management">Management</option>
+                  <option value="Social Science">Social Science</option>
+                  <option value="Kannada">Kannada (ಕನ್ನಡ)</option>
+                  <option value="Commerce">Commerce</option>
+                  <option value="Psychology">Psychology</option>
+                  <option value="Environmental Science">Environmental Science</option>
+                  <option value="Economics">Economics</option>
+                </select>
+                <i class="fa-solid fa-chevron-down select-chevron"></i>
+              </div>
+            </div>
+
+            <!-- Suggested Topics Quick Pills -->
+            <div class="suggestions-container">
+              <div class="suggestions-title">
+                <span><i class="fa-solid fa-lightbulb"></i> Suggested Topics:</span>
+              </div>
+              <div id="suggestedTopicsList" class="suggested-pills-wrap">
+                <!-- Injected by JS -->
+              </div>
+            </div>
+
+            <!-- Topic Free Text Input -->
+            <div class="form-group">
+              <label for="topicInput">
+                <span class="field-label"><i class="fa-solid fa-heading"></i> Research Topic</span>
+                <span class="required-star">*</span>
+              </label>
+              <div class="input-wrapper textarea-wrapper">
+                <textarea id="topicInput" rows="3" placeholder="e.g., Quantum-Resistant Cryptography in Distributed Cloud Systems" required></textarea>
+              </div>
+              <small class="form-hint" id="topicHint">Type any topic or click a suggestion above.</small>
+            </div>
+
+            <!-- Generation Mode Selector Toggle / Segmented Control -->
+            <div class="form-group generation-mode-group">
+              <label id="generationModeLabel">
+                <span class="field-label"><i class="fa-solid fa-microchip"></i> Generation Engine Mode</span>
+              </label>
+              
+              <div class="mode-segmented-control" role="radiogroup" aria-labelledby="generationModeLabel">
+                <button type="button" 
+                        id="modeAiBtn" 
+                        class="mode-btn active" 
+                        role="radio" 
+                        aria-checked="true"
+                        data-mode="ai"
+                        title="AI Generation via external LLM API">
+                  <span class="mode-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                  <span class="mode-label">AI Generation (via API)</span>
+                </button>
+                <button type="button" 
+                        id="modeRuleBtn" 
+                        class="mode-btn" 
+                        role="radio" 
+                        aria-checked="false"
+                        data-mode="rule"
+                        title="Fast offline rule-based generation">
+                  <span class="mode-icon"><i class="fa-solid fa-gears"></i></span>
+                  <span class="mode-label">Rule-Based Generation (Offline)</span>
+                </button>
+              </div>
+
+              <!-- Dynamic Mode Helper Description -->
+              <div id="generationModeHelper" class="mode-helper-box">
+                <div class="mode-helper-content">
+                  <i class="fa-solid fa-circle-info helper-icon"></i>
+                  <span id="modeHelperText">Uses a language model API to generate original content — requires internet and API quota.</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Generate Action Button -->
+            <div class="form-actions">
+              <button type="submit" id="generateBtn" class="btn btn-primary btn-generate">
+                <span class="btn-icon"><i class="fa-solid fa-wand-magic-sparkles"></i></span>
+                <span class="btn-text">Generate Research Paper</span>
+              </button>
+            </div>
+          </form>
+
+          <!-- Generation Progress Box -->
+          <div id="generationProgressCard" class="generation-progress-card hidden">
+            <div class="progress-spinner-wrap">
+              <div class="academic-spinner"></div>
+            </div>
+            <div class="progress-details">
+              <h4 id="progressStatusTitle">Synthesizing Research Content...</h4>
+              <p id="progressStatusDesc">Applying formatting & bibliographic citations...</p>
+              <div class="progress-bar-track">
+                <div id="progressBarFill" class="progress-bar-fill"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right: Real-time IEEE Paper Preview Desk -->
+        <div class="preview-panel glass-panel">
+          <div class="preview-toolbar">
+            <div class="toolbar-left">
+              <h3><i class="fa-solid fa-file-lines"></i> Research Paper Preview</h3>
+              <span id="previewLanguageBadge" class="badge-lang">English</span>
+              <span id="previewEngineBadge" class="badge-engine hidden" title="Engine Status">AI Generated</span>
+            </div>
+            <div class="toolbar-actions">
+              <button id="checkOriginalityBtn" class="btn btn-outline-info btn-sm" title="Check Academic Originality / Plagiarism" disabled>
+                <i class="fa-solid fa-shield-halved"></i> <span>Check Originality</span>
+              </button>
+              <button id="printPdfBtn" class="btn btn-secondary btn-sm" title="Print or Save as PDF" disabled>
+                <i class="fa-solid fa-print"></i> <span>Print / PDF</span>
+              </button>
+              <button id="copyFullTextBtn" class="btn btn-secondary btn-sm" title="Copy Raw Text" disabled>
+                <i class="fa-solid fa-copy"></i> <span>Copy Text</span>
+              </button>
+              <button id="exportLatexBtn" class="btn btn-secondary btn-sm" title="Export LaTeX (.tex)" disabled>
+                <i class="fa-solid fa-code"></i> <span>LaTeX (.tex)</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Printable / Rendered Paper Sheet Container -->
+          <div class="paper-desk">
+            <div id="emptyPreviewPlaceholder" class="empty-preview-placeholder">
+              <div class="placeholder-icon">
+                <i class="fa-regular fa-file-lines"></i>
+              </div>
+              <h3>No Paper Generated Yet</h3>
+              <p>Fill out the research parameters on the left and click <strong>Generate research Paper</strong> to render your formatted research manuscript.</p>
+              <div class="placeholder-features">
+                <div class="feature-item"><i class="fa-solid fa-check-circle"></i> Two-Column Layout</div>
+                <div class="feature-item"><i class="fa-solid fa-check-circle"></i> 10 Structured Sections</div>
+                <div class="feature-item"><i class="fa-solid fa-check-circle"></i> Complete Kannada Script Support</div>
+              </div>
+            </div>
+
+            <!-- RENDERED IEEE PAPER -->
+            <article id="ieeePaperContainer" class="ieee-paper-sheet hidden">
+              
+              <!-- Paper Header: Title & Authors -->
+              <header class="ieee-header">
+                <div class="sheet-meta-bar">
+                  <span id="sheetEngineBadge" class="sheet-engine-badge hidden"><i class="fa-solid fa-wand-magic-sparkles"></i> Generated via AI</span>
+                </div>
+                <h1 id="paperTitle" class="ieee-title">A Novel Architectural Framework and Empirical Analysis of Distributed Cryptography</h1>
+                
+                <div id="paperAuthorsGrid" class="ieee-authors-grid">
+                  <!-- Injected by JS -->
+                </div>
+              </header>
+
+              <!-- Abstract & Keywords Section (Spans Full Width in IEEE) -->
+              <div class="ieee-frontmatter">
+                <div class="ieee-abstract-block">
+                  <p class="ieee-paragraph ieee-frontmatter-p"><strong class="ieee-runin-header" id="abstractRuninHeader">Abstract— </strong><span id="paperAbstractText">Abstract text goes here.</span></p>
+                </div>
+
+                <div class="ieee-keywords-block">
+                  <p class="ieee-paragraph ieee-frontmatter-p"><strong class="ieee-runin-header" id="keywordsRuninHeader">Keywords— </strong><span id="paperKeywordsList">Keyword1, Keyword2, Keyword3</span></p>
+                </div>
+              </div>
+
+              <!-- Two-Column Body Content -->
+              <div id="paperBodyColumns" class="ieee-body-columns">
+                <!-- Sections I to V injected by JS -->
+              </div>
+
+              <!-- References Section -->
+              <footer class="ieee-references-section">
+                <h2 class="ieee-ref-heading" id="referencesHeading">REFERENCES</h2>
+                <ol id="paperReferencesList" class="ieee-references-list">
+                  <!-- References injected by JS -->
+                </ol>
+              </footer>
+
+              <!-- Paper Meta Footer -->
+              <div class="ieee-sheet-footer">
+                <span class="ieee-watermark">ResearchGenie Research Document Generator</span>
+                <span id="paperGeneratedTimestamp">Generated: 2026</span>
+              </div>
+            </article>
+
+            <!-- ACADEMIC ORIGINALITY & PLAGIARISM REPORT CARD -->
+            <div id="originalityReportCard" class="originality-report-card hidden">
+              <div class="originality-card-header">
+                <div class="originality-header-left">
+                  <div class="originality-icon-wrap">
+                    <i class="fa-solid fa-shield-halved"></i>
+                  </div>
+                  <div>
+                    <h4>Academic Originality & Plagiarism Assessment</h4>
+                    <p class="originality-subtext">Verified against database corpus via TF-IDF &amp; N-Gram analysis</p>
+                  </div>
+                </div>
+                <div class="originality-status-badge" id="originalityStatusBadge">
+                  <span class="status-dot"></span>
+                  <span id="originalityStatusText">Accepted</span>
+                </div>
+              </div>
+
+              <div class="originality-card-body">
+                <div class="score-metrics-grid">
+                  <div class="score-metric-box">
+                    <span class="score-metric-label">Similarity Index</span>
+                    <span class="score-metric-value" id="similarityScoreVal">0.0%</span>
+                  </div>
+                  <div class="score-metric-box">
+                    <span class="score-metric-label">Originality Score</span>
+                    <span class="score-metric-value highlight" id="originalityScoreVal">100.0%</span>
+                  </div>
+                  <div class="score-metric-box">
+                    <span class="score-metric-label">Corpus Size</span>
+                    <span class="score-metric-value" id="corpusSizeVal">0 Papers</span>
+                  </div>
+                </div>
+
+                <div class="originality-progress-container">
+                  <div class="progress-bar-track">
+                    <div id="originalityProgressFill" class="progress-bar-fill success" style="width: 0%;"></div>
+                  </div>
+                  <div class="threshold-markers">
+                    <span class="marker marker-0">0%</span>
+                    <span class="marker marker-15">15% (Accept)</span>
+                    <span class="marker marker-25">25% (Review)</span>
+                    <span class="marker marker-100">100% (Reject)</span>
+                  </div>
+                </div>
+
+                <div class="originality-message-box" id="originalityMessageBox">
+                  <i class="fa-solid fa-circle-info msg-icon"></i>
+                  <p id="originalityMessageText">This paper falls within the commonly accepted originality threshold for academic submission (below 15% similarity).</p>
+                </div>
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Toast Notification Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <!-- Chart.js for IEEE Visualizations -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <!-- JavaScript -->
+  <script src="/static/js/app.js"></script>
+</body>
+</html>
