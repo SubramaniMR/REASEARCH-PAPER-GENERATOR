@@ -53,6 +53,8 @@ def get_academic_status(similarity_score: float) -> tuple:
 def extract_clean_text_from_paper(paper_input) -> str:
     """
     Extract contiguous plain text from paper dictionary, JSON string, or raw text.
+    Excludes the References list from comparison, as real academic tools do,
+    because real references naturally repeat across papers on similar topics.
     """
     if isinstance(paper_input, str):
         try:
@@ -60,7 +62,12 @@ def extract_clean_text_from_paper(paper_input) -> str:
             if isinstance(parsed, dict):
                 paper_input = parsed
         except Exception:
-            return paper_input.strip()
+            text = paper_input.strip()
+            # Strip trailing References section from raw text if present
+            ref_match = re.search(r'\n\s*(?:(?:VI|VII|VIII|\d+)\.?\s*)?(?:REFERENCES|References|ಉಲ್ಲೇಖಗಳು)\b', text, re.IGNORECASE)
+            if ref_match:
+                text = text[:ref_match.start()].strip()
+            return text
 
     if isinstance(paper_input, dict):
         parts = []
@@ -71,6 +78,9 @@ def extract_clean_text_from_paper(paper_input) -> str:
         for sec in paper_input.get("sections", []):
             if isinstance(sec, dict):
                 heading = sec.get("heading", "")
+                # Exclude any section designated for bibliographic references
+                if heading and re.search(r'^\s*(?:references|ಉಲ್ಲೇಖ)', heading, re.IGNORECASE):
+                    continue
                 if heading:
                     parts.append(heading)
                 paras = sec.get("paragraphs", [])
@@ -78,6 +88,7 @@ def extract_clean_text_from_paper(paper_input) -> str:
                     parts.extend(paras)
                 elif isinstance(paras, str):
                     parts.append(paras)
+        # Note: paper_input.get("references", []) is intentionally omitted
         return " ".join(parts).strip()
 
     return str(paper_input).strip()

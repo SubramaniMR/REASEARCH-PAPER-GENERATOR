@@ -40,6 +40,10 @@ document.addEventListener('DOMContentLoaded', () => {
   const paperForm = document.getElementById('paperForm');
   const author1Input = document.getElementById('author1Input');
   const author2Input = document.getElementById('author2Input');
+  const author1InstituteInput = document.getElementById('author1InstituteInput');
+  const author1LocationInput = document.getElementById('author1LocationInput');
+  const author2InstituteInput = document.getElementById('author2InstituteInput');
+  const author2LocationInput = document.getElementById('author2LocationInput');
   const subjectSelect = document.getElementById('subjectSelect');
   const topicInput = document.getElementById('topicInput');
   const suggestedTopicsList = document.getElementById('suggestedTopicsList');
@@ -64,6 +68,7 @@ document.addEventListener('DOMContentLoaded', () => {
   const paperKeywordsList = document.getElementById('paperKeywordsList');
   const paperBodyColumns = document.getElementById('paperBodyColumns');
   const paperReferencesList = document.getElementById('paperReferencesList');
+  const referencesVerificationNote = document.getElementById('referencesVerificationNote');
   const previewLanguageBadge = document.getElementById('previewLanguageBadge');
   const previewEngineBadge = document.getElementById('previewEngineBadge');
   const sheetEngineBadge = document.getElementById('sheetEngineBadge');
@@ -298,20 +303,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function populateSubjectSelect(subjects) {
     subjectSelect.innerHTML = '';
+    const emptyOpt = document.createElement('option');
+    emptyOpt.value = '';
+    emptyOpt.textContent = 'None (type any topic or project name)';
+    subjectSelect.appendChild(emptyOpt);
     subjects.forEach(sub => {
-      const opt = document.createElement('option');
-      opt.value = sub.name;
-      opt.textContent = sub.id === 'kannada' ? `${sub.name} (ಕನ್ನಡ)` : sub.name;
-      opt.dataset.placeholder = sub.placeholder || '';
-      opt.dataset.id = sub.id;
-      subjectSelect.appendChild(opt);
+    const opt = document.createElement('option');
+    opt.value = sub.name;
+    opt.textContent = sub.id === 'kannada' ? `${sub.name} (ಕನ್ನಡ)` : sub.name;
+    opt.dataset.placeholder = sub.placeholder || '';
+    opt.dataset.id = sub.id;
+    subjectSelect.appendChild(opt);
     });
   }
 
   function updateTopicSuggestions() {
     const selectedSubName = subjectSelect.value;
-    const currentSubjectObj = state.subjects.find(s => s.name === selectedSubName) || state.subjects[0];
 
+    // Subject = None: no suggestions, just a general placeholder
+    if (!selectedSubName) {
+      topicInput.placeholder = 'e.g., Fraud Detection, Automatic Question Paper Generator...';
+      suggestedTopicsList.innerHTML = '';
+      previewLanguageBadge.textContent = 'English (IEEE)';
+      return;
+    }
+
+    const currentSubjectObj = state.subjects.find(s => s.name === selectedSubName) || state.subjects[0];
     if (!currentSubjectObj) return;
 
     // Update dynamic watermark placeholder
@@ -376,6 +393,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
     const author1 = author1Input.value.trim();
     const author2 = author2Input.value.trim();
+    const author1Institute = author1InstituteInput.value.trim();
+    const author1Location = author1LocationInput.value.trim();
+    const author2Institute = author2InstituteInput.value.trim();
+    const author2Location = author2LocationInput.value.trim();
     const subject = subjectSelect.value;
     const topic = topicInput.value.trim();
 
@@ -419,6 +440,10 @@ document.addEventListener('DOMContentLoaded', () => {
         body: JSON.stringify({
           author1,
           author2,
+          author1_institute: author1Institute,
+          author1_location: author1Location,
+          author2_institute: author2Institute,
+          author2_location: author2Location,
           subject,
           topic,
           use_ai: state.useAi
@@ -465,7 +490,8 @@ document.addEventListener('DOMContentLoaded', () => {
   // ================= 5. RENDER IEEE PAPER ================= //
 
   function renderIeeePaper(paper, subject) {
-    const isKannada = subject.toLowerCase().includes('kannada') ||
+      const usedSubject = subject || paper.subject || '';
+      const isKannada = usedSubject.toLowerCase().includes('kannada') ||
       (paper.generator_engine && paper.generator_engine.toLowerCase().includes('kannada'));
 
     // Apply language mode class
@@ -603,7 +629,20 @@ document.addEventListener('DOMContentLoaded', () => {
       paperBodyColumns.appendChild(secDiv);
     });
 
-    // 5. References List
+    // 5. References List & Verification Note
+    if (referencesVerificationNote) {
+      if (paper.references_verified) {
+        const sourceName = paper.references_source || 'Academic Database';
+        referencesVerificationNote.textContent = `References retrieved from ${sourceName}. Verify details before citing.`;
+        referencesVerificationNote.className = 'references-verification-note verified';
+        referencesVerificationNote.classList.remove('hidden');
+      } else {
+        referencesVerificationNote.textContent = 'References are AI-generated and may not exist. Verify each one before use.';
+        referencesVerificationNote.className = 'references-verification-note unverified';
+        referencesVerificationNote.classList.remove('hidden');
+      }
+    }
+
     paperReferencesList.innerHTML = '';
     const references = paper.references || [];
     references.forEach(ref => {

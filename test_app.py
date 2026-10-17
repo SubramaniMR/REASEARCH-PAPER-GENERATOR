@@ -616,7 +616,7 @@ class ResearchGenieTestCase(unittest.TestCase):
             self.assertEqual(paper["engine_used"], "fallback")
 
     def test_16_conditional_chart_generation_cs_topic(self):
-        """Test that CS paper with comparative metrics generates IEEE visual matching text."""
+        """Test that CS paper with comparative metrics has no visual when charts/tables are disabled and no nonexistent fig/table references."""
         res = self.client.post('/api/generate-paper', json={
             'author1': 'Dr. Rajesh Sharma',
             'author2': 'Prof. Emily Vance',
@@ -632,30 +632,15 @@ class ResearchGenieTestCase(unittest.TestCase):
         # Results and Discussion is section IV (index 3)
         results_sec = paper['sections'][3]
         self.assertIn('RESULTS', results_sec['heading'].upper())
-        self.assertIn('visual', results_sec, "Quantitative CS paper must have conditional visual in Results")
-        
-        visual = results_sec['visual']
-        self.assertIn(visual['type'], ['chart', 'table'])
+        self.assertNotIn('visual', results_sec, "Charts and tables are disabled so visual should not exist")
+        self.assertNotIn('results_visual', paper)
 
-        if visual['type'] == 'chart':
-            self.assertEqual(visual['caption_type'], 'figure')
-            self.assertTrue(visual['caption'].startswith('Fig. 1'))
-            self.assertTrue(len(visual['labels']) >= 3)
-            self.assertTrue(len(visual['values']) >= 3)
-
-            # Verify extracted numbers actually appear in the Results paragraphs
-            results_text = " ".join(results_sec['paragraphs'])
-            for val in visual['values']:
-                # The numeric value (e.g. 41.0 or 46.8) should be present in the text
-                val_int = int(val) if val == int(val) else val
-                self.assertTrue(
-                    str(val) in results_text or str(val_int) in results_text,
-                    f"Chart value {val} must be extracted from Results text"
-                )
-        elif visual['type'] == 'table':
-            self.assertEqual(visual['caption_type'], 'table')
-            self.assertTrue(visual['caption'].startswith('TABLE'))
-            self.assertTrue(len(visual['rows']) >= 3)
+        # Verify no non-existent Fig. or Table phrases in Results paragraphs
+        results_text = " ".join(results_sec['paragraphs'])
+        self.assertNotIn("Fig. 3", results_text)
+        self.assertNotIn("Fig. 6", results_text)
+        self.assertNotIn("Table III", results_text)
+        self.assertNotIn("Table IV", results_text)
 
     def test_17_conditional_chart_skips_kannada_and_qualitative(self):
         """Test that qualitative Kannada and qualitative text does NOT generate a forced chart."""

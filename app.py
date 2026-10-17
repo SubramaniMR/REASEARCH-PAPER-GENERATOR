@@ -16,7 +16,8 @@ from database import (
 )
 from llm_service import (
     get_subjects,
-    generate_paper
+    generate_paper,
+    infer_subject_from_topic
 )
 from plagiarism_service import (
     check_plagiarism,
@@ -152,6 +153,10 @@ def generate_research_paper():
     author2 = data.get('author2', '').strip()
     subject = data.get('subject', '').strip()
     topic = data.get('topic', '').strip()
+    author1_institute = (data.get('author1_institute') or '').strip()
+    author1_location = (data.get('author1_location') or '').strip()
+    author2_institute = (data.get('author2_institute') or '').strip()
+    author2_location = (data.get('author2_location') or '').strip()
     use_ai = data.get('use_ai', True)
     if use_ai is None:
         use_ai = True
@@ -162,14 +167,27 @@ def generate_research_paper():
         author1 = "Primary Author"
 
     if not subject:
-        subject = "Computer Science"
+        subject = infer_subject_from_topic(topic)
 
     if not topic:
         return jsonify({'success': False, 'message': 'Please enter a research topic.'}), 400
 
     try:
         paper_data = generate_paper(author1, author2, subject, topic, use_ai=use_ai)
-        
+        paper_data['subject'] = subject  # tells the frontend which subject was actually used
+                 # Override the auto-generated affiliation / location with user-entered values
+        user_affiliations = [
+            (author1_institute, author1_location),
+            (author2_institute, author2_location),
+        ]
+        for idx, author in enumerate(paper_data.get('authors', [])):
+            if idx < len(user_affiliations):
+                institute, location = user_affiliations[idx]
+                if institute:
+                    author['affiliation'] = institute
+                if location:
+                    author['city_country'] = location
+                    
         # Save to database if user is logged in
         user_id = session.get('user_id')
         saved_paper_id = None

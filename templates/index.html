@@ -191,6 +191,25 @@
                 <input type="text" id="author1Input" placeholder="e.g., Dr. Rajesh Sharma" required>
               </div>
             </div>
+                         <!-- Author 1 Institute / Location -->
+            <div class="form-group">
+              <label for="author1InstituteInput">
+                <span class="field-label"><i class="fa-solid fa-building-columns"></i> Author 1 Institute / Organization</span>
+                <span class="optional-tag">Optional</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="text" id="author1InstituteInput" placeholder="e.g., Bangalore University">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="author1LocationInput">
+                <span class="field-label"><i class="fa-solid fa-location-dot"></i> Author 1 Location</span>
+                <span class="optional-tag">Optional</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="text" id="author1LocationInput" placeholder="e.g., Bangalore, India">
+              </div>
+            </div> 
 
             <!-- Author 2 -->
             <div class="form-group">
@@ -202,16 +221,35 @@
                 <input type="text" id="author2Input" placeholder="e.g., Prof. Sarah Jenkins">
               </div>
             </div>
-
+                          <!-- Author 2 Institute / Location -->
+            <div class="form-group">
+              <label for="author2InstituteInput">
+                <span class="field-label"><i class="fa-solid fa-building-columns"></i> Author 2 Institute / Organization</span>
+                <span class="optional-tag">Optional</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="text" id="author2InstituteInput" placeholder="e.g., Mysore University">
+              </div>
+            </div>
+            <div class="form-group">
+              <label for="author2LocationInput">
+                <span class="field-label"><i class="fa-solid fa-location-dot"></i> Author 2 Location</span>
+                <span class="optional-tag">Optional</span>
+              </label>
+              <div class="input-wrapper">
+                <input type="text" id="author2LocationInput" placeholder="e.g., Mysuru, India">
+              </div>
+            </div>
             <!-- Subject -->
             <div class="form-group">
               <label for="subjectSelect">
-                <span class="field-label"><i class="fa-solid fa-shapes"></i> Subject / Discipline</span>
-                <span class="required-star">*</span>
+                                <span class="field-label"><i class="fa-solid fa-shapes"></i> Subject / Discipline</span>
+                <span class="optional-tag">Optional</span>
               </label>
               <div class="select-wrapper">
-                <select id="subjectSelect" class="form-select" required>
+                <select id="subjectSelect" class="form-select">
                   <!-- Populated dynamically via /api/subjects -->
+                  <option value="">None (type any topic or project name)</option>
                   <option value="Computer Science">Computer Science</option>
                   <option value="Management">Management</option>
                   <option value="Social Science">Social Science</option>
@@ -382,6 +420,7 @@
               <!-- References Section -->
               <footer class="ieee-references-section">
                 <h2 class="ieee-ref-heading" id="referencesHeading">REFERENCES</h2>
+                <div id="referencesVerificationNote" class="references-verification-note hidden"></div>
                 <ol id="paperReferencesList" class="ieee-references-list">
                   <!-- References injected by JS -->
                 </ol>

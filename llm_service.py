@@ -7,6 +7,7 @@ import requests
 from dotenv import load_dotenv
 from cfg_engine import cfg_generator
 from visual_service import attach_visual_to_paper
+from citation_service import fetch_real_references, format_ieee_reference
 
 # Load environment variables
 load_dotenv()
@@ -828,6 +829,72 @@ def get_subjects():
     """Return list of supported subjects with suggestions."""
     return SUBJECTS_CATALOG
 
+# ================= SUBJECT AUTO-DETECTION (when Subject = None) ================= #
+
+SUBJECT_INFERENCE_KEYWORDS = {
+    "Computer Science": [
+        "software", "system", "algorithm", "machine learning", "deep learning", "neural", "ai",
+        "artificial intelligence", "detection", "fraud", "generator", "automatic", "application",
+        "app", "web", "database", "network", "cloud", "iot", "blockchain", "cyber", "security",
+        "data", "mining", "chatbot", "recognition", "prediction", "nlp", "python", "android",
+        "portal", "management system", "information system", "online", "digital", "smart",
+        "robot", "image", "vision", "sensor", "encryption", "attendance", "recommendation",
+    ],
+    "Management": [
+        "management", "leadership", "organizational", "organisational", "employee", "human resource",
+        "hr", "remote work", "workplace", "talent", "retention", "strategy", "entrepreneur",
+        "startup", "supply chain", "operations", "productivity", "team", "motivation",
+    ],
+    "Commerce": [
+        "commerce", "e-commerce", "banking", "accounting", "audit", "taxation", "gst", "marketing",
+        "brand", "consumer", "retail", "investment", "stock", "mutual fund", "insurance", "finance",
+    ],
+    "Economics": [
+        "economic", "economy", "inflation", "gdp", "monetary", "fiscal", "labor market", "labour market",
+        "wage", "unemployment", "trade", "poverty", "growth", "demand", "supply",
+    ],
+    "Psychology": [
+        "psychology", "psychological", "mental health", "anxiety", "stress", "depression", "behavior",
+        "behaviour", "cognitive", "therapy", "emotion", "personality", "wellbeing", "well-being",
+    ],
+    "Social Science": [
+        "social", "society", "community", "gender", "caste", "culture", "sociology", "migration",
+        "education policy", "inequality", "family", "youth", "rural", "urban",
+    ],
+    "Environmental Science": [
+        "environment", "climate", "pollution", "carbon", "biodiversity", "waste", "water", "forest",
+        "sustainab", "renewable", "ecosystem", "emission",
+    ],
+}
+
+
+def infer_subject_from_topic(topic: str) -> str:
+    """
+    Pick the most likely subject for a topic when Subject = None.
+    - Kannada script in the topic -> "Kannada"
+    - Otherwise score each subject by keyword matches (multi-word phrases count double)
+    - No match at all -> "Computer Science" (most project-style titles are software projects)
+    """
+    if not topic:
+        return "Computer Science"
+    if any("\u0C80" <= ch <= "\u0CFF" for ch in topic):
+        return "Kannada"
+
+    t = topic.lower()
+    best_subject, best_score = "Computer Science", 0
+    for subject, keywords in SUBJECT_INFERENCE_KEYWORDS.items():
+        score = 0
+        for kw in keywords:
+            if len(kw) <= 3:
+                pattern = r"\b" + re.escape(kw) + r"\b"
+            else:
+                pattern = r"\b" + re.escape(kw) + r"\w*"
+            if re.search(pattern, t):
+                score += 2 if " " in kw else 1
+        if score > best_score:
+            best_subject, best_score = subject, score
+    return best_subject
+
 def is_kannada_subject(subject: str) -> bool:
     """Check if the subject or text implies Kannada generation."""
     if not subject:
@@ -835,7 +902,7 @@ def is_kannada_subject(subject: str) -> bool:
     sub_lower = subject.strip().lower()
     return "kannada" in sub_lower or "ಕನ್ನಡ" in sub_lower
 
-def extract_topic_terms(subject: str, topic: str) -> list:
+def extract_topic_terms(subject: str, topic: str, pad_defaults: bool = True) -> list:
     """
     Extract 5 to 8 genuine domain concepts specific to the given subject and topic.
 
@@ -950,13 +1017,14 @@ def extract_topic_terms(subject: str, topic: str) -> list:
             "panel data econometric specification", "monetary policy transmission analysis"
         ]
     }
-    for def_term in SUBJECT_DEFAULT_CONCEPTS.get(norm_sub, [
-        "domain-specific analytical methodology", "empirical validation framework",
-        "systematic literature review", "quantitative performance benchmarking"
-    ]):
-        _add(def_term, check_plausibility=False)
-        if len(matched_terms) >= 8:
-            break
+    if pad_defaults:
+        for def_term in SUBJECT_DEFAULT_CONCEPTS.get(norm_sub, [
+            "domain-specific analytical methodology", "empirical validation framework",
+            "systematic literature review", "quantitative performance benchmarking"
+        ]):
+            _add(def_term, check_plausibility=False)
+            if len(matched_terms) >= 8:
+                break
 
     return matched_terms[:8]
 
@@ -1166,8 +1234,77 @@ def generate_paper_via_external_api(author1: str, author2: str, subject: str, to
     """
     is_kannada = is_kannada_subject(subject)
     norm_sub = normalize_subject_name(subject)
-    topic_terms = extract_topic_terms(subject, topic)
+    topic_terms = extract_topic_terms(subject, topic, pad_defaults=False)
+    # drop single words that are already part of a longer term (e.g. "machine", "learning" vs "machine learning")
+    topic_terms = [
+        t for t in topic_terms
+        if not any(t.lower() != o.lower() and t.lower() in o.lower() for o in topic_terms)
+    ]
+    # curated topics keep their concept list as keywords; other topics let the AI choose its own keywords
+    keywords_hint = ", ".join(f'"{t}"' for t in topic_terms) if len(topic_terms) >= 5 else \
+        '"specific keyword 1", "specific keyword 2", "specific keyword 3", "specific keyword 4", "specific keyword 5"'
+    # few terms found: add the topic itself and its main words so the topic-grounding check still works
+    if len(topic_terms) < 4:
+        _skip = {"using", "with", "from", "into", "that", "this", "their", "based", "towards", "toward", "through", "approach"}
+        extras = [topic.strip().lower()] + [
+            w for w in re.findall(r"[A-Za-z][A-Za-z\-]+", topic.lower()) if len(w) > 3 and w not in _skip
+        ]
+        for e in extras:
+            if e and not any(e == t.lower() or (len(e.split()) == 1 and e in t.lower()) for t in topic_terms):
+                topic_terms.append(e)
+            if len(topic_terms) >= 6:
+                break
     terms_list_str = ", ".join(f'"{t}"' for t in topic_terms)
+
+    # Fetch real references BEFORE calling the language model
+    real_refs = fetch_real_references(topic, norm_sub, count=10)
+    has_real_refs = len(real_refs) >= 6
+
+    if has_real_refs:
+        ref_prompt_lines = []
+        for idx, r in enumerate(real_refs, 1):
+            raw_a = r.get("authors") or []
+            if isinstance(raw_a, list):
+                if len(raw_a) > 2:
+                    a_str = f"{raw_a[0]} et al."
+                elif len(raw_a) == 2:
+                    a_str = f"{raw_a[0]} and {raw_a[1]}"
+                elif raw_a:
+                    a_str = raw_a[0]
+                else:
+                    a_str = "Unknown"
+            else:
+                a_str = str(raw_a)
+            line = f"[{idx}] \"{r.get('title')}\", {a_str} ({r.get('year')})"
+            abst = (r.get("abstract") or "").strip()
+            if abst:
+                line += f" — Abstract: {abst[:250]}..."
+            ref_prompt_lines.append(line)
+        refs_block_text = "\n".join(ref_prompt_lines)
+
+        ref_prompt_requirement = f"""8. REFERENCES REQUIREMENT: Use ONLY the provided real bibliographic references [1] to [{len(real_refs)}]:
+{refs_block_text}
+
+MANDATORY CITATION RULES:
+- Cite ONLY these references using [n] markers. Do not cite anything else.
+- Describe each cited work only at the level its title and abstract support. Do not attribute specific results or numbers to a reference unless its abstract says so.
+- Do NOT output a references list; the application will insert it.
+- Spread the citations across the Introduction, Related Work, Methodology and Results sections."""
+        schema_references_block = "[]"
+    else:
+        ref_prompt_requirement = f"""8. REFERENCES REQUIREMENT: Exactly 10 IEEE-style citations [1] to [10] referencing plausible papers, authors, and venues relevant to "{topic}". At least 3-4 references MUST explicitly cite and incorporate key terms from "{topic}"."""
+        schema_references_block = """[
+    "[1] Citation 1...",
+    "[2] Citation 2...",
+    "[3] Citation 3...",
+    "[4] Citation 4...",
+    "[5] Citation 5...",
+    "[6] Citation 6...",
+    "[7] Citation 7...",
+    "[8] Citation 8...",
+    "[9] Citation 9...",
+    "[10] Citation 10..."
+  ]"""
 
     # Check for configured API keys
     gemini_key = os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY")
@@ -1195,10 +1332,10 @@ Target depth: A full, multi-page paper (~3,800 to 4,500 words across 6 detailed 
 {language_instruction}
 
 STRICT CONTENT & TOPIC-GROUNDING REQUIREMENTS:
-1. Extract and deeply weave these 5-8 core technical terms/concepts throughout the paper: [{terms_list_str}].
+1. Deeply weave these core terms/concepts from the topic throughout the paper: [{terms_list_str}]. Also add further concepts, methods and metrics of your own that genuinely belong to "{topic}".
 2. At least 75-80% of sentences across the Abstract, Introduction, Related Work, Methodology, Results, Conclusion, and Future Scope MUST directly reference and discuss these topic-specific concepts — DO NOT write generic filler.
 3. Every paragraph should be thorough (5-8 detailed sentences per paragraph). Introduction should contain 3-4 paragraphs; Methodology and Results should each contain 4 structured subsections labeled A, B, C, D.
-4. EXPLICITLY FORBIDDEN: Generic filler phrases or generic computational engineering jargon (unless subject is Computer Science).
+4. EXPLICITLY FORBIDDEN: Generic filler phrases, and generic systems-engineering jargon (distributed workload scheduling, fault-tolerant execution pipelines, memory access pattern optimization, GPU clusters, etc.) unless the topic "{topic}" is itself about those things. Stay strictly on what the topic is actually about.
 5. METHODOLOGY REQUIREMENT: The Proposed Methodology section must describe an authentic, plausible technical approach specific to "{topic}" and {norm_sub} divided into 4 structured subsections.
 6. RESULTS & METRICS REQUIREMENT: The Results and Discussion section must report concrete metrics that make empirical sense for "{topic}" and {norm_sub} (e.g. inference latency for CS, Cohen's d/MBI for Psychology, ROI/Likert for Management, biodegradation % for Environmental Science, elasticity for Economics).
 7. SECTION STRUCTURE: Exactly 6 numbered sections are required:
@@ -1208,11 +1345,12 @@ STRICT CONTENT & TOPIC-GROUNDING REQUIREMENTS:
    IV. RESULTS AND DISCUSSION
    V. CONCLUSION
    VI. FUTURE SCOPE
-8. REFERENCES REQUIREMENT: Exactly 10 IEEE-style citations [1] to [10] referencing plausible papers, authors, and venues relevant to "{topic}". At least 3-4 references MUST explicitly cite and incorporate key terms from "{topic}".
+{ref_prompt_requirement}
+9. KEYWORDS: provide 5-6 distinct keywords specific to the topic (no duplicates, no single generic words like "machine" or "learning" on their own).
 
 Output ONLY valid, parseable JSON matching the following schema without any markdown wrapping:
 {{
-  "title": "Full Topic-Specific Academic Title",
+  "title": "A clean academic title that rephrases the topic: keep the topic's own key words and do NOT add a subtitle about unrelated concepts",
   "extracted_topic_terms": [{terms_list_str}],
   "authors": [
     {{
@@ -1223,7 +1361,7 @@ Output ONLY valid, parseable JSON matching the following schema without any mark
     }}{f', {{"name": "{author2}", "affiliation": "Department of {norm_sub}, Institute of Technology & Research", "city_country": "New Delhi, India", "email": "author2@institution.edu"}}' if author2 else ''}
   ],
   "abstract": "A comprehensive 4-6 sentence academic abstract detailing the specific challenge of {topic}, the proposed technical approach, key measured metrics, and domain impact.",
-  "keywords": [{terms_list_str}],
+  "keywords": [{keywords_hint}],
   "sections": [
     {{
       "number": "I",
@@ -1281,21 +1419,12 @@ Output ONLY valid, parseable JSON matching the following schema without any mark
       ]
     }}
   ],
-  "references": [
-    "[1] Citation 1...",
-    "[2] Citation 2...",
-    "[3] Citation 3...",
-    "[4] Citation 4...",
-    "[5] Citation 5...",
-    "[6] Citation 6...",
-    "[7] Citation 7...",
-    "[8] Citation 8...",
-    "[9] Citation 9...",
-    "[10] Citation 10..."
-  ]
+  "references": {schema_references_block}
 }}"""
 
     user_query = f"Generate a tightly-grounded IEEE research paper.\nSubject: {norm_sub}\nTopic: {topic}\nPrimary Author: {author1}\nSecondary Author: {author2 or 'None'}\nKey Technical Concepts to Focus On: {', '.join(topic_terms)}"
+    if has_real_refs:
+        user_query += f"\n\nReal Academic References to Cite ([1] to [{len(real_refs)}]):\n{refs_block_text}\n(Rules: Cite ONLY these references using [n] markers, describe each cited work only at the level its title/abstract supports, do NOT output a references list, and spread citations across Introduction, Related Work, Methodology and Results)."
 
     def call_api_endpoint(provider_name, make_request_fn):
         """
@@ -1306,6 +1435,10 @@ Output ONLY valid, parseable JSON matching the following schema without any mark
         for attempt in range(2):
             try:
                 response = make_request_fn()
+                if response is not None and response.status_code in (500, 502, 503, 504) and attempt == 0:
+                    logger.warning("Transient HTTP %d from %s. Retrying once after 2-second backoff...", response.status_code, provider_name)
+                    time.sleep(2)
+                    continue
                 break
             except (requests.exceptions.Timeout, requests.exceptions.ConnectionError, requests.exceptions.RequestException) as e:
                 if attempt == 0:
@@ -1383,7 +1516,7 @@ Output ONLY valid, parseable JSON matching the following schema without any mark
 
         status, paper = call_api_endpoint("Google Gemini", gemini_request)
         if status == "SUCCESS" and paper:
-            return handle_keyword_density_and_return(paper, "Google Gemini", system_prompt, user_query, topic_terms)
+            return handle_keyword_density_and_return(paper, "Google Gemini", system_prompt, user_query, topic_terms, real_refs)
         last_failure_status = status
 
     # --- 2. Attempt Anthropic Claude ---
@@ -1406,7 +1539,7 @@ Output ONLY valid, parseable JSON matching the following schema without any mark
 
         status, paper = call_api_endpoint("Anthropic Claude", anthropic_request)
         if status == "SUCCESS" and paper:
-            return handle_keyword_density_and_return(paper, "Anthropic Claude", system_prompt, user_query, topic_terms)
+            return handle_keyword_density_and_return(paper, "Anthropic Claude", system_prompt, user_query, topic_terms, real_refs)
         last_failure_status = status
 
     # --- 3. Attempt OpenAI GPT ---
@@ -1431,7 +1564,7 @@ Output ONLY valid, parseable JSON matching the following schema without any mark
 
         status, paper = call_api_endpoint("OpenAI GPT", openai_request)
         if status == "SUCCESS" and paper:
-            return handle_keyword_density_and_return(paper, "OpenAI GPT", system_prompt, user_query, topic_terms)
+            return handle_keyword_density_and_return(paper, "OpenAI GPT", system_prompt, user_query, topic_terms, real_refs)
         last_failure_status = status
 
     # --- 4. Attempt Groq Llama ---
@@ -1456,19 +1589,171 @@ Output ONLY valid, parseable JSON matching the following schema without any mark
 
         status, paper = call_api_endpoint("Groq Llama", groq_request)
         if status == "SUCCESS" and paper:
-            return handle_keyword_density_and_return(paper, "Groq Llama", system_prompt, user_query, topic_terms)
+            return handle_keyword_density_and_return(paper, "Groq Llama", system_prompt, user_query, topic_terms, real_refs)
         last_failure_status = status
 
     return last_failure_status, None
 
-def handle_keyword_density_and_return(paper_dict: dict, provider_name: str, system_prompt: str, user_query: str, topic_terms: list):
+def paper_has_figures_or_tables(paper_data: dict) -> bool:
+    """Check if the paper contains any figures, tables, or visuals."""
+    if not paper_data or not isinstance(paper_data, dict):
+        return False
+    if paper_data.get("results_visual"):
+        return True
+    if paper_data.get("figures") or paper_data.get("tables"):
+        return True
+    for sec in paper_data.get("sections", []):
+        if not isinstance(sec, dict):
+            continue
+        if sec.get("visual") or sec.get("figures") or sec.get("tables") or sec.get("table"):
+            return True
+    return False
+
+
+def sentence_refers_to_figure_or_table(sentence: str) -> bool:
+    """Check if a sentence refers to a non-existent figure or table."""
+    if not sentence or not isinstance(sentence, str):
+        return False
+
+    # 1. Figure / Fig references
+    if re.search(r'\b(?:Figs?\.?|Figures?)\b', sentence, re.I):
+        return True
+
+    # 2. In / see / from / shown in Table
+    if re.search(r'\b(?:in|see|from|per|shown in|summarized in|presented in|depicted in|given in|listed in|detailed in|illustrates? in)\s+(?:the\s+)?tables?\b', sentence, re.I):
+        return True
+
+    # 3. Table below / Table above
+    if re.search(r'\btables?\s+(?:below|above)\b', sentence, re.I):
+        return True
+
+    # 4. Standalone Table (e.g. Table 1, Table III, Table IV, Table summarizes)
+    # Exclude common data structures and compound phrases: hash table, lookup table, routing table, symbol table, etc.
+    table_matches = list(re.finditer(r'\bTables?\b', sentence))
+    for m in table_matches:
+        start = m.start()
+        prefix = sentence[max(0, start - 20):start].lower()
+        if any(prefix.endswith(ds) for ds in ["hash ", "lookup ", "symbol ", "truth ", "routing ", "page ", "decision ", "water ", "pivot ", "times "]):
+            continue
+        return True
+
+    return False
+
+
+def strip_figure_and_table_sentences(text: str) -> str:
+    """
+    Strip any sentence from text that refers to 'Fig.' or 'Table'.
+    Preserves abbreviations like 'et al.', 'e.g.', 'i.e.', 'vs.', 'Dr.', etc.
+    Does not strip sentences containing domain terms like 'hash table', 'lookup table', etc.
+    """
+    if not text or not isinstance(text, str):
+        return text
+
+    placeholder_map = {}
+
+    def replace_token(match):
+        token = f"__TOKEN_{len(placeholder_map)}__"
+        placeholder_map[token] = match.group(0)
+        return token
+
+    # Protect abbreviations with periods
+    abbr_pattern = re.compile(
+        r'\b(?:Figs?|Figures?|et\s+al|e\.g|i\.e|vs|Dr|Prof|approx|dept|vol|no|ref|refs)\.',
+        re.IGNORECASE
+    )
+    protected_text = abbr_pattern.sub(replace_token, text)
+
+    # Protect decimals e.g. 6.42 or 0.0001 or 46.8%
+    decimal_pattern = re.compile(r'\b\d+\.\d+\b')
+    protected_text = decimal_pattern.sub(replace_token, protected_text)
+
+    # Split on sentence boundaries: sentence-ending punctuation followed by whitespace
+    raw_sentences = re.split(r'(?<=[.!?])\s+', protected_text)
+
+    kept_sentences = []
+    for raw_s in raw_sentences:
+        s = raw_s
+        for token, original in placeholder_map.items():
+            s = s.replace(token, original)
+        s_clean = s.strip()
+
+        if not s_clean:
+            continue
+
+        if sentence_refers_to_figure_or_table(s_clean):
+            continue
+
+        kept_sentences.append(s_clean)
+
+    return " ".join(kept_sentences)
+
+
+def sanitize_figure_and_table_references(paper_data: dict) -> dict:
+    """
+    In AI mode strip any sentence that refers to 'Fig.' or 'Table'
+    when the paper contains no figures or tables.
+    """
+    if not paper_data or not isinstance(paper_data, dict):
+        return paper_data
+
+    if paper_has_figures_or_tables(paper_data):
+        return paper_data
+
+    # Sanitize abstract
+    if "abstract" in paper_data and isinstance(paper_data["abstract"], str):
+        cleaned_abstract = strip_figure_and_table_sentences(paper_data["abstract"])
+        if cleaned_abstract:
+            paper_data["abstract"] = cleaned_abstract
+
+    # Sanitize sections
+    if "sections" in paper_data and isinstance(paper_data["sections"], list):
+        for sec in paper_data["sections"]:
+            if not isinstance(sec, dict):
+                continue
+            if "paragraphs" in sec and isinstance(sec["paragraphs"], list):
+                new_paragraphs = []
+                for p in sec["paragraphs"]:
+                    if isinstance(p, str):
+                        cleaned_p = strip_figure_and_table_sentences(p)
+                        if cleaned_p:
+                            new_paragraphs.append(cleaned_p)
+                    else:
+                        new_paragraphs.append(p)
+                if new_paragraphs:
+                    sec["paragraphs"] = new_paragraphs
+
+    return paper_data
+
+
+def apply_references_to_paper(paper_dict: dict, real_refs: list) -> dict:
+    """
+    Apply real formatted references and metadata to generated paper.
+    If >= 6 real references: overwrites references, sets references_verified=True and references_source.
+    If < 6 real references: keeps AI-generated references and sets references_verified=False.
+    """
+    if not paper_dict or not isinstance(paper_dict, dict):
+        return paper_dict
+    if real_refs and len(real_refs) >= 6:
+        formatted_refs = [format_ieee_reference(r, i + 1) for i, r in enumerate(real_refs)]
+        paper_dict["references"] = formatted_refs
+        paper_dict["references_verified"] = True
+        paper_dict["references_source"] = real_refs[0].get("source", "Semantic Scholar")
+    else:
+        paper_dict["references_verified"] = False
+        paper_dict["references_source"] = None
+    return paper_dict
+
+def handle_keyword_density_and_return(paper_dict: dict, provider_name: str, system_prompt: str, user_query: str, topic_terms: list, real_refs: list = None):
     """
     Validate keyword density of LLM-generated paper and re-prompt if necessary.
     """
     is_valid, pass_ratio, details = validate_keyword_density(paper_dict, topic_terms)
     if is_valid:
         logger.info("LLM generation passed keyword density validation (%s%%).", round(pass_ratio * 100, 1))
-        return "SUCCESS", paper_dict
+        applied = apply_references_to_paper(paper_dict, real_refs)
+        if not paper_has_figures_or_tables(applied):
+            applied = sanitize_figure_and_table_references(applied)
+        return "SUCCESS", applied
 
     logger.warning("LLM draft failed keyword density check (%s%%). Re-prompting for deeper topic grounding...", round(pass_ratio * 100, 1))
     reprompt_query = (
@@ -1498,11 +1783,17 @@ def handle_keyword_density_and_return(paper_dict: dict, provider_name: str, syst
                 parsed = clean_and_parse_json(raw_text)
                 if parsed:
                     parsed["generator_provider"] = provider_name
-                    return "SUCCESS", parsed
+                    applied = apply_references_to_paper(parsed, real_refs)
+                    if not paper_has_figures_or_tables(applied):
+                        applied = sanitize_figure_and_table_references(applied)
+                    return "SUCCESS", applied
         except Exception as e:
             logger.warning("Re-prompting Gemini encountered error: %s", e)
 
-    return "SUCCESS", paper_dict
+    applied = apply_references_to_paper(paper_dict, real_refs)
+    if not paper_has_figures_or_tables(applied):
+        applied = sanitize_figure_and_table_references(applied)
+    return "SUCCESS", applied
 
 # ================= FALLBACK GROUNDED ACADEMIC ENGINES ================= #
 
@@ -1552,6 +1843,46 @@ def generate_fallback_english_paper(author1: str, author2: str, subject: str, to
     }
     return attach_visual_to_paper(paper, subject=norm_sub, topic=topic)
 
+# ================= EXACT TITLE (use the user's topic as the paper title) ================= #
+
+_TITLE_SMALL_WORDS = {"a", "an", "the", "and", "but", "or", "nor", "for", "of", "in", "on", "at", "to", "by", "as", "vs", "via", "per"}
+_TITLE_ACRONYMS = {
+    "ai": "AI", "ml": "ML", "dl": "DL", "nlp": "NLP", "iot": "IoT", "gpu": "GPU", "cpu": "CPU", "api": "API",
+    "sql": "SQL", "ocr": "OCR", "gps": "GPS", "cnn": "CNN", "rnn": "RNN", "lstm": "LSTM", "llm": "LLM",
+    "gdp": "GDP", "hr": "HR", "erp": "ERP", "crm": "CRM", "ui": "UI", "ux": "UX", "pdf": "PDF", "qr": "QR",
+    "rfid": "RFID", "svm": "SVM", "bert": "BERT", "gan": "GAN", "vr": "VR", "ar": "AR", "gst": "GST",
+    "covid-19": "COVID-19", "5g": "5G", "3d": "3D", "ieee": "IEEE", "sms": "SMS", "atm": "ATM",
+}
+
+
+def format_topic_as_title(topic: str) -> str:
+    """
+    Turn the user's topic into the paper title with minimal changes:
+    tidy spaces, Title Case, keep acronyms (AI, IoT, NLP...) and words the user already capitalised.
+    Kannada-script topics are left exactly as typed.
+    """
+    base = re.sub(r"\s+", " ", (topic or "").strip())
+    if not base:
+        return "Untitled Research Paper"
+    if any("\u0C80" <= ch <= "\u0CFF" for ch in base):
+        return base
+    if base.isupper():
+        base = base.lower()
+
+    words = base.split(" ")
+    last = len(words) - 1
+    out = []
+    for i, w in enumerate(words):
+        low = w.lower()
+        if low in _TITLE_ACRONYMS:
+            out.append(_TITLE_ACRONYMS[low])
+        elif any(c.isupper() for c in w[1:]):
+            out.append(w)  # already an acronym / mixed-case word such as "IoT"
+        elif 0 < i < last and low in _TITLE_SMALL_WORDS:
+            out.append(low)
+        else:
+            out.append("-".join(part[:1].upper() + part[1:] for part in w.split("-")))
+    return " ".join(out)
 
 # ================= MAIN GENERATION ENTRYPOINT ================= #
 
@@ -1592,9 +1923,13 @@ def generate_paper(author1: str, author2: str, subject: str, topic: str, use_ai:
             if is_kannada_subject(norm_sub):
                 paper_data = generate_fallback_kannada_paper(author1, author2, norm_sub, topic)
                 paper_data["generator_engine"] = "ResearchGenie Kannada Academic Engine (IEEE Standard)"
+                paper_data["references_verified"] = False
+                paper_data["references_source"] = None
             else:
                 paper_data = generate_fallback_english_paper(author1, author2, norm_sub, topic)
                 paper_data["generator_engine"] = "ResearchGenie Academic Engine (IEEE Standard)"
+                paper_data["references_verified"] = False
+                paper_data["references_source"] = None
 
             paper_data["engine_used"] = "fallback"
             paper_data["generation_note"] = "AI generation failed — used rule-based fallback"
@@ -1604,9 +1939,13 @@ def generate_paper(author1: str, author2: str, subject: str, topic: str, use_ai:
         if is_kannada_subject(norm_sub):
             paper_data = generate_fallback_kannada_paper(author1, author2, norm_sub, topic)
             paper_data["generator_engine"] = "ResearchGenie Kannada Academic Engine (Rule-Based Offline)"
+            paper_data["references_verified"] = False
+            paper_data["references_source"] = None
         else:
             paper_data = generate_fallback_english_paper(author1, author2, norm_sub, topic)
             paper_data["generator_engine"] = "ResearchGenie Academic Engine (Rule-Based Offline)"
+            paper_data["references_verified"] = False
+            paper_data["references_source"] = None
 
         paper_data["engine_used"] = "fallback"
         paper_data["generation_note"] = "Generated using rule-based template engine (user selected)."
@@ -1630,4 +1969,21 @@ def generate_paper(author1: str, author2: str, subject: str, topic: str, use_ai:
     # 4. Conditional IEEE visualization attachment (Results & Discussion)
     paper_data = attach_visual_to_paper(paper_data, subject=norm_sub, topic=topic)
 
+    # In AI mode strip any sentence that refers to "Fig." or "Table" when the paper contains no figures or tables
+    if use_ai and not paper_has_figures_or_tables(paper_data):
+        paper_data = sanitize_figure_and_table_references(paper_data)
+
+    # strip explanatory notes the AI sometimes appends to references, e.g. "(Discusses ...)"
+    if paper_data and isinstance(paper_data.get("references"), list):
+        paper_data["references"] = [
+            re.sub(r"\s*\([^()]{25,}\.\)\s*$", "", str(ref)).strip()
+            for ref in paper_data["references"]
+        ]
+
+    if paper_data and isinstance(paper_data, dict):
+        if "references_verified" not in paper_data:
+            paper_data["references_verified"] = False
+            paper_data["references_source"] = None
+    # Use the user's own topic as the title (no AI-invented subtitle)
+    paper_data["title"] = format_topic_as_title(topic)
     return paper_data

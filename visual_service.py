@@ -300,31 +300,13 @@ def attach_visual_to_paper(
     topic: str = ""
 ) -> Dict[str, Any]:
     """
-    Main helper to check and conditionally attach a visual to the paper's
-    Results and Discussion section.
-    Modifies paper_data in-place and returns it.
+    Charts/tables are disabled: always return the paper without any visual.
     """
     if not paper_data or not isinstance(paper_data, dict):
         return paper_data
 
-    visual = build_results_visual(paper_data, subject=subject, topic=topic)
-
-    if visual:
-        # Find Results section and attach visual directly to the section object
-        sections = paper_data.get("sections", [])
-        for sec in sections:
-            heading = str(sec.get("heading", "")).upper()
-            if "RESULT" in heading or "EVALUATION" in heading or "FINDINGS" in heading or sec.get("number") == "IV":
-                sec["visual"] = visual
-                logger.info("Successfully attached IEEE %s visualization to Results section with %d extracted claims.",
-                            visual["type"], visual.get("extracted_claims_count", 0))
-                break
-
-        paper_data["results_visual"] = visual
-    else:
-        # Ensure clean state if no visual qualified
-        paper_data.pop("results_visual", None)
-        for sec in paper_data.get("sections", []):
-            sec.pop("visual", None)
+    paper_data.pop("results_visual", None)
+    for sec in paper_data.get("sections", []):
+        sec.pop("visual", None)
 
     return paper_data
