@@ -157,6 +157,8 @@ def generate_research_paper():
     author1_location = (data.get('author1_location') or '').strip()
     author2_institute = (data.get('author2_institute') or '').strip()
     author2_location = (data.get('author2_location') or '').strip()
+    author1_email = (data.get('author1_email') or '').strip()
+    author2_email = (data.get('author2_email') or '').strip()
     use_ai = data.get('use_ai', True)
     if use_ai is None:
         use_ai = True
@@ -172,21 +174,27 @@ def generate_research_paper():
     if not topic:
         return jsonify({'success': False, 'message': 'Please enter a research topic.'}), 400
 
+    for author_email in (author1_email, author2_email):
+        if author_email and not validate_email(author_email):
+            return jsonify({'success': False, 'message': 'Please enter a valid author email address.'}), 400
+
     try:
         paper_data = generate_paper(author1, author2, subject, topic, use_ai=use_ai)
         paper_data['subject'] = subject  # tells the frontend which subject was actually used
                  # Override the auto-generated affiliation / location with user-entered values
-        user_affiliations = [
-            (author1_institute, author1_location),
-            (author2_institute, author2_location),
+        user_author_details = [
+            (author1_institute, author1_location, author1_email),
+            (author2_institute, author2_location, author2_email),
         ]
         for idx, author in enumerate(paper_data.get('authors', [])):
-            if idx < len(user_affiliations):
-                institute, location = user_affiliations[idx]
+            if idx < len(user_author_details):
+                institute, location, email = user_author_details[idx]
                 if institute:
                     author['affiliation'] = institute
                 if location:
                     author['city_country'] = location
+                if email:
+                    author['email'] = email  # blank = no email shown (no made-up addresses)
                     
         # Save to database if user is logged in
         user_id = session.get('user_id')

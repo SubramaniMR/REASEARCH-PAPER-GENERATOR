@@ -1774,3 +1774,8 @@ body {
 #paperGeneratedTimestamp {
   display: none;
 }
+/* Hide the "Generated via ..." badges (toolbar badge and the one on the paper itself) */
+#previewEngineBadge,
+#sheetEngineBadge {
+  display: none !important;
+}

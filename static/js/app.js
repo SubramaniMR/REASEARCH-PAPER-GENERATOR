@@ -44,6 +44,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const author1LocationInput = document.getElementById('author1LocationInput');
   const author2InstituteInput = document.getElementById('author2InstituteInput');
   const author2LocationInput = document.getElementById('author2LocationInput');
+  const author1EmailInput = document.getElementById('author1EmailInput');
+  const author2EmailInput = document.getElementById('author2EmailInput');
   const subjectSelect = document.getElementById('subjectSelect');
   const topicInput = document.getElementById('topicInput');
   const suggestedTopicsList = document.getElementById('suggestedTopicsList');
@@ -397,6 +399,8 @@ document.addEventListener('DOMContentLoaded', () => {
     const author1Location = author1LocationInput.value.trim();
     const author2Institute = author2InstituteInput.value.trim();
     const author2Location = author2LocationInput.value.trim();
+    const author1Email = author1EmailInput.value.trim();
+    const author2Email = author2EmailInput.value.trim();
     const subject = subjectSelect.value;
     const topic = topicInput.value.trim();
 
@@ -444,6 +448,8 @@ document.addEventListener('DOMContentLoaded', () => {
           author1_location: author1Location,
           author2_institute: author2Institute,
           author2_location: author2Location,
+          author1_email: author1Email,
+          author2_email: author2Email,
           subject,
           topic,
           use_ai: state.useAi
